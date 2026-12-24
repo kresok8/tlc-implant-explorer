@@ -1,22 +1,39 @@
-import { BottomSheet } from "./BottomSheet";
-import { APEX_TO_CANAL_MM } from "../three/siteFrame";
+import type { ReactNode } from "react";
+import { SOURCES } from "../data/sources";
+import { Sheet } from "./Sheet";
 
-export function InfoSheet() {
+const Link = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+
+export function InfoSheet({ closing }: { closing?: boolean }) {
   return (
-    <BottomSheet title="TLC Implant Explorer">
+    <Sheet title="About this model" closing={closing}>
       <div className="info">
-        <p>Experimental interactive dental education project. Built as a rapid AI-assisted side project to show how quickly modern tooling can create interactive surgical visualisation for a phone.</p>
-        <p>Representative case: FDI 46, healed site, Straumann® TLC tissue-level implant Ø4.5 × 10 mm RT, medium-bone drilling workflow.</p>
-        <h4>Protocol source</h4>
-        <p className="small">Drill sequence, speeds and article numbers follow the Straumann® TLC Implant System Technical Information 705650/en (12/2024), section 5.2.3 "Workflow for TLC Ø4.5 mm" and section 8 soft-tissue management. Anaesthesia and suturing steps are general surgical practice, not manufacturer protocol.</p>
-        <h4>3D anatomy</h4>
-        <p className="small">Mandible, maxillary alveolar process, teeth, inferior alveolar canals and sinus floors are derived from ToothFairy3 case F_026 (Bolelli F, Lumetti L, Vinayahalingam S et al., University of Modena and Reggio Emilia, <a href="https://ditto.ing.unimore.it/toothfairy3/" target="_blank" rel="noreferrer">ditto.ing.unimore.it/toothfairy3</a>), a segmented CBCT of one adult, released under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Surface meshes were obtained through the OMF Atlas import pipeline (choxos/OMFAtlas, MIT). The derived meshes in this app are redistributed under CC BY-SA 4.0. Tooth 46 was removed and the ridge re-modelled as healed; gingiva, nerves, implant and instruments are schematic teaching geometry built for this project, not segmented tissue.</p>
-        <p className="small">In this model the planned 10.5 mm osteotomy apex lies ≈ {APEX_TO_CANAL_MM.toFixed(1)} mm from the segmented canal surface. That is a property of one anonymised scan, not a treatment recommendation.</p>
-        <h4>Disclaimer</h4>
-        <p className="small">Educational visualisation only. Not a substitute for the manufacturer's instructions for use, clinical training, CBCT-based planning or professional judgement. Straumann®, TLC, VeloDrill™, TorcFit™, SLActive® and Roxolid® are trademarks of Institut Straumann AG; this project is independent and not affiliated with or endorsed by Straumann.</p>
-        <h4>Privacy</h4>
-        <p className="small">No login, no analytics, no personal data. A single local flag remembers that you have seen the intro.</p>
+        <p className="info-lead">A 3D walkthrough of one implant procedure: a healed site at FDI 46, Straumann TLC Ø4.5 RT, 10{"\u00a0"}mm, medium bone, from the nerve block to the final check.</p>
+        <p><strong>For educational and personal use only. Not for commercial use.</strong></p>
+        <p>Independent project, not affiliated with or endorsed by Straumann. It does not replace the instructions for use, clinical training, CBCT planning or professional judgement.</p>
+
+        <h3>What is real, what is schematic</h3>
+        <dl className="info-pairs">
+          <div><dt>From a CBCT</dt><dd>Mandible, teeth and mandibular canal, segmented from one anonymised adult.</dd></div>
+          <div><dt>Changed</dt><dd>Tooth 46 removed and the ridge remodelled as healed.</dd></div>
+          <div><dt>Reconstructed</dt><dd>Gingiva, nerves outside the canal, implant and instruments.</dd></div>
+        </dl>
+        <p>Distances marked "This model" are measured in this one scan. They are not recommendations.</p>
+
+        <h3>Sources</h3>
+        <ul className="info-sources">
+          {SOURCES.map((s) => <li key={s.text}><span>{s.topic}</span>{s.url ? <Link href={s.url}>{s.text}</Link> : s.text}</li>)}
+        </ul>
+
+        <h3>Anatomy credit</h3>
+        <p>ToothFairy3, case F_026. Bolelli F, Lumetti L, Vinayahalingam S et al., University of Modena and Reggio Emilia, <Link href="https://ditto.ing.unimore.it/toothfairy3/">ditto.ing.unimore.it/toothfairy3</Link>. Licensed <Link href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA</Link>. Processed via OMF Atlas (MIT).</p>
+
+        <h3>Trademarks</h3>
+        <p>Straumann, TLC, iEXCEL, VeloDrill, TorcFit, SLActive and Roxolid are trademarks of Institut Straumann AG.</p>
+
+        <h3>Privacy</h3>
+        <p>No login and no analytics. One flag stored on this device remembers that you have seen the intro.</p>
       </div>
-    </BottomSheet>
+    </Sheet>
   );
 }

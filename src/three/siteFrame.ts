@@ -2,52 +2,26 @@ import * as THREE from "three";
 import site from "../data/site.json";
 
 /**
- * Site-local frame at the implant entry point (world origin).
- *  up      = planned implant axis (out of the bone)
- *  mesial  = along the arch toward 45
- *  buccal  = lateral (patient's right side, -X)
+ * World frame (mm): X = patient left, Y = up (perpendicular to the occlusal plane), Z = anterior.
+ * Origin = implant entry point on the levelled healed crest of 46.
+ * Site frame: buccal, up (implant axis, leaning 8 degrees lingually towards the opposing cusps), mesial.
  */
-export const UP = new THREE.Vector3(...(site.axis as [number, number, number])).normalize();
-const c45 = new THREE.Vector3(...(site.teethCenters["45"] as [number, number, number]));
-const c47 = new THREE.Vector3(...(site.teethCenters["47"] as [number, number, number]));
-export const MESIAL = c45.clone().sub(c47);
-MESIAL.sub(UP.clone().multiplyScalar(MESIAL.dot(UP))).normalize();
-export const BUCCAL = new THREE.Vector3().crossVectors(UP, MESIAL);
-if (BUCCAL.x > 0) BUCCAL.negate();
-// re-orthogonalise mesial against buccal & up
-MESIAL.crossVectors(BUCCAL, UP).normalize();
-if (MESIAL.dot(c45.clone().sub(c47)) < 0) MESIAL.negate();
-
-export const ENTRY = new THREE.Vector3(0, 0, 0);
+type V3 = [number, number, number];
+const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 export const SITE = site;
+export const BUCCAL = v(site.buccal), UP = v(site.axis), MESIAL = v(site.mesial);
+export const OCCLUSAL = new THREE.Vector3(0, 1, 0);
+export const local = (b: number, u: number, m: number, out = new THREE.Vector3()) => out.set(0, 0, 0).addScaledVector(BUCCAL, b).addScaledVector(UP, u).addScaledVector(MESIAL, m);
+export const toLocal = (p: THREE.Vector3) => new THREE.Vector3(p.dot(BUCCAL), p.dot(UP), p.dot(MESIAL));
+/** local +Y = implant axis, local +Z = mesial */
+export const SITE_QUAT = (() => { const x = new THREE.Vector3().crossVectors(UP, MESIAL).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, UP, MESIAL)); })();
+export const path = (a: number[][]) => a.map(v);
+export const point = (a: number[]) => v(a as V3);
 
-/** site-local (buccal, up, mesial) -> world */
-export function local(b: number, u: number, m: number, out = new THREE.Vector3()) {
-  return out.set(0, 0, 0).addScaledVector(BUCCAL, b).addScaledVector(UP, u).addScaledVector(MESIAL, m);
-}
-export const localBasis = new THREE.Matrix4().makeBasis(BUCCAL, UP, MESIAL);
-export const localQuat = new THREE.Quaternion().setFromRotationMatrix(localBasis);
-
-export const MENTAL_FORAMEN = new THREE.Vector3(...(site.mentalForamen as [number, number, number]));
-export const MANDIBULAR_FORAMEN = new THREE.Vector3(...(site.mandibularForamen as [number, number, number]));
-export const CANAL_CENTERLINE = (site.canalCenterline as [number, number, number][]).map((p) => new THREE.Vector3(...p));
-export const PATHS = site.paths as unknown as Record<string, [number, number, number][] | [number, number, number][][]>;
-export const APEX_TO_CANAL_MM = site.apexToCanalSurfaceMm as number;
-export const CREST_TO_CANAL_MM = site.crestToCanalRoofMm as number;
-
-export const IMPLANT = {
-  length: 10,          // endosseous length, mm
-  outerDiameter: 4.5,
-  shoulderDiameter: 4.8,
-  smoothCollar: 1.8,   // smooth shoulder height (Standard Plus)
-  bevel: 0.55,         // 45° bevel height
-  platform: 3.7,
-  connectionDiameter: 2.7,
-  connectionDepth: 2.8,
-  apicalCore: 2.36,
-  apicalThread: 3.5,
-  taperLength: 2.7,
-  pitch: 1.8,
-  threadDepth: 0.45,
-  drillDepth: 10.5,
-};
+const h = site.height;
+const grid = (g: number[][], b: number, m: number) => { const x = THREE.MathUtils.clamp((b - h.b0) / h.step, 0, h.n - 1.001), y = THREE.MathUtils.clamp((m - h.m0) / h.step, 0, h.n - 1.001), i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j; return (g[i][j] * (1 - s) + g[i + 1][j] * s) * (1 - t) + (g[i][j + 1] * (1 - s) + g[i + 1][j + 1] * s) * t; };
+/** height of the closed gingiva / the bone crest above the entry level, in the site frame */
+export const gingivaTop = (b: number, m: number) => grid(h.ging, b, m);
+export const boneTop = (b: number, m: number) => grid(h.bone, b, m);
+/** distance from the drill axis to the canal wall at a given depth below the crest */
+export const canalAtDepth = (d: number) => { const a = site.canalByDepth, x = THREE.MathUtils.clamp(d / 0.5, 0, a.length - 1.001), i = Math.floor(x); return a[i] + (a[i + 1] - a[i]) * (x - i); };

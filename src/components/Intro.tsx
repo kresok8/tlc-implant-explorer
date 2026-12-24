@@ -1,67 +1,43 @@
-import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useStore } from "../state/store";
-import { cameraBus } from "../three/CameraController";
-import { local } from "../three/siteFrame";
-import { VIEWS } from "../data/views";
+import { reducedMotion } from "./hooks";
 
-const KEY = "tlc-intro-seen";
+const KEY = "tlc-v2-intro";
+const seen = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
+const remember = () => { try { localStorage.setItem(KEY, "1"); } catch { /* private mode */ } };
 
-export function Intro() {
-  const loaded = useStore((s) => s.loaded);
-  const finishIntro = useStore((s) => s.finishIntro);
-  const setView = useStore((s) => s.setView);
-  const setIsolate = useStore((s) => s.setIsolateSafety);
-  const [phase, setPhase] = useState<"title" | "reveal" | "done">("title");
-  const [clear, setClear] = useState(false);
-  const [tag, setTag] = useState(false);
-  const timers = useRef<number[]>([]);
-  const returning = useRef(false);
-
-  useEffect(() => { try { returning.current = localStorage.getItem(KEY) === "1"; } catch { /* */ } }, []);
+/** Loading screen and opening in one layer: black with the title, then the model shows through. */
+export function Intro({ onFirstVisit }: { onFirstVisit: () => void }) {
+  const loaded = useStore((s) => s.loaded), progress = useStore((s) => s.progress), finishIntro = useStore((s) => s.finishIntro);
+  const [first] = useState(() => !seen());
+  const [stage, setStage] = useState<"load" | "reveal" | "leave" | "done">("load");
+  const over = useRef(false);
 
   const finish = () => {
-    timers.current.forEach(clearTimeout);
-    try { localStorage.setItem(KEY, "1"); } catch { /* */ }
-    setIsolate(false);
-    setView("clinician");
-    const v = VIEWS[0]; cameraBus.goTo(local(...v.offset), local(...v.target), 1.2);
-    setPhase("done");
-    finishIntro();
-    // after the hero shot, glide to the IAN-block region and start step 1's animation
-    window.setTimeout(() => { const st = useStore.getState(); if (st.step === 1) { st.setView("block"); st.replay(); } }, 2200);
+    if (over.current) return;
+    over.current = true; remember(); setStage("done"); finishIntro(); if (first) onFirstVisit();
   };
-
+  const onEnd = useEffectEvent(finish);
   useEffect(() => {
     if (!loaded) return;
-    const T = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
-    if (returning.current) {
-      // returning visitor: short reveal, no long animation
-      setClear(true);
-      T(1100, finish);
-      return;
-    }
-    // cinematic: dark title -> anatomy fades in from a frontal orbit -> site highlight -> canal illuminates -> UI
-    const v = VIEWS[0];
-    const c = cameraBus.controls;
-    if (c) { c.object.position.copy(local(30, 60, 150)); c.target.copy(local(-10, -10, 20)); c.update(); }
-    T(900, () => { setClear(true); setPhase("reveal"); cameraBus.goTo(local(...v.offset), local(...v.target), 3.2); });
-    T(2600, () => setTag(true));
-    T(3000, () => setIsolate(true));            // canal illuminates through translucent bone
-    T(4700, finish);
-    return () => timers.current.forEach(clearTimeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+    const plan: [number, () => void][] = first && !reducedMotion()
+      ? [[900, () => setStage("reveal")], [3500, () => setStage("leave")], [4000, () => onEnd()]]
+      : [[30, () => setStage("leave")], [630, () => onEnd()]];
+    const timers = plan.map(([ms, fn]) => setTimeout(fn, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [loaded, first]);
 
-  if (phase === "done") return null;
+  if (stage === "done") return null;
+  const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
   return (
-    <div className={"intro"}>
-      <div className={"intro-bg" + (clear ? " clear" : "")} />
-      <div className="intro-title">TLC Implant Explorer</div>
-      <div className="intro-sub">FDI 46 · Straumann TLC workflow</div>
-      <div className={"intro-tag" + (tag ? " show" : "")}>Inferior alveolar canal · safety anatomy</div>
-      <button className="intro-skip" onClick={finish}>Skip</button>
+    <div className="intro" data-stage={stage} data-first={first}>
+      <div className="intro-black" />
+      <div className="intro-text"><h1>TLC Implant Explorer</h1><p>Implant placement at 46, step by step</p></div>
+      <div className="intro-load" data-off={loaded || undefined}>
+        <div className="intro-load-line"><span>Mandible and teeth from CBCT</span><span>{pct}%</span></div>
+        <div className="intro-bar" role="progressbar" aria-label="Loading the 3D model" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
+      </div>
+      {first && loaded && <button className="intro-skip" onClick={finish}>Skip</button>}
     </div>
   );
 }
-void THREE;

@@ -1,99 +1,54 @@
-export type InstrumentType =
-  | "anaesthesia" | "incision" | "elevation" | "retraction" | "suction" | "irrigation" | "motor" | "handpiece"
-  | "drill" | "gauge" | "driver" | "ratchet" | "screwdriver" | "implant" | "healing" | "forceps" | "suture";
-
+export type InstrumentGroup = "Anaesthesia" | "Access" | "Drilling" | "Implant" | "Closure";
 export interface Instrument {
-  id: string;
-  name: string;
-  type: InstrumentType;
-  steps: number[];
-  /** procedural model builder key (see three/instruments.ts) */
-  model: string;
-  description: string;
-  /** Only values verified from Straumann 705650/en are listed as technical facts */
-  tech?: { label: string; value: string }[];
-  /** color-code ring shown on the drill shank (as depicted in the Straumann technical information) */
-  ring?: string;
+  id: string; name: string; group: InstrumentGroup; steps: number[];
+  /** what it does, one or two sentences */ purpose: string;
+  tech: { label: string; value: string }[];
+  /** true when the technical values come from Straumann documentation */ manufacturer?: boolean;
 }
 
 export const INSTRUMENTS: Instrument[] = [
-  { id: "syringe", name: "Aspirating dental syringe", type: "anaesthesia", steps: [1, 2], model: "syringe",
-    description: "Cartridge syringe with harpoon for aspiration before injection. Barrel approaches from the contralateral premolars for a right IAN block.",
-    tech: [{ label: "Type", value: "Aspirating, cartridge" }] },
-  { id: "needle", name: "Long dental needle", type: "anaesthesia", steps: [1, 2], model: "needle",
-    description: "Long needle for the inferior alveolar nerve block. Advanced to bone contact on the medial ramus, withdrawn slightly, aspirated, then injected. Never directed into the nerve.",
-    tech: [{ label: "Use", value: "IAN block · long buccal" }] },
-  { id: "scalpel", name: "#15C scalpel", type: "incision", steps: [3], model: "scalpel",
-    description: "Small curved #15C blade on a #3 handle for a precise mid-crestal incision over the healed 46 site with sulcular extensions.",
-    tech: [{ label: "Blade", value: "#15C" }, { label: "Handle", value: "#3" }] },
-  { id: "elevator", name: "Periosteal elevator", type: "elevation", steps: [4], model: "elevator",
-    description: "Double-ended elevator used subperiosteally to raise a full-thickness mucoperiosteal flap and expose the crestal bone.",
-    tech: [{ label: "Plane", value: "Subperiosteal" }] },
-  { id: "retractor", name: "Minnesota retractor", type: "retraction", steps: [3, 4], model: "retractor",
-    description: "Cheek and flap retractor giving visibility and protecting soft tissue during incision and drilling.",
-    tech: [{ label: "Type", value: "Minnesota" }] },
-  { id: "suction", name: "Surgical suction", type: "suction", steps: [3, 4, 12], model: "suction",
-    description: "Fine surgical suction tip keeps the field clear of blood and irrigation fluid.",
-    tech: [{ label: "Tip", value: "Surgical, fine" }] },
-  { id: "irrigation", name: "Sterile saline irrigation", type: "irrigation", steps: [5, 7, 8, 9, 12], model: "irrigation",
-    description: "Continuous sterile saline cooling delivered through the handpiece during every drilling step; also used to rinse the site before closure.",
-    tech: [{ label: "Fluid", value: "Sterile saline" }, { label: "During drilling", value: "Continuous" }] },
-  { id: "motor", name: "Implant surgical motor", type: "motor", steps: [5, 7, 8, 9, 10], model: "motor",
-    description: "Surgical motor with torque and speed control driving the contra-angle. Speed set per drill: 800 rpm VeloDrills, 300 rpm profile drill, ≤ 15 rpm implant insertion.",
-    tech: [{ label: "VeloDrill", value: "800 rpm" }, { label: "Profile drill", value: "300 rpm" }, { label: "Implant", value: "max 15 rpm" }] },
-  { id: "handpiece", name: "Surgical contra-angle", type: "handpiece", steps: [5, 7, 8, 9, 10], model: "handpiece",
-    description: "Reduction contra-angle handpiece with external cooling line; accepts the VeloDrills, profile drill and the implant driver for handpiece.",
-    tech: [{ label: "Cooling", value: "External saline line" }] },
-  { id: "pilot-2-2", name: "Ø2.2 Pilot Drill", type: "drill", steps: [5], model: "drill", ring: "#2f6fd6",
-    description: "First drill of the TLC protocol. Establishes position, axis and depth of the osteotomy. Depth marks at 2 mm intervals; the drill tip is up to 0.5 mm longer than the implant insertion depth.",
-    tech: [{ label: "Diameter", value: "Ø2.2 mm" }, { label: "Speed", value: "800 rpm" }, { label: "Article", value: "066.1301 (short)" }] },
-  { id: "alignment-pin", name: "Alignment pin Ø2.2 / Ø2.8", type: "gauge", steps: [6], model: "pin",
-    description: "Placed in the pilot osteotomy to verify axis, parallelism and depth. Tip and groove are each 1.0 mm long for radiographic distortion measurement.",
-    tech: [{ label: "Ends", value: "Ø2.2 / Ø2.8 mm" }, { label: "Article", value: "046.799" }] },
-  { id: "velodrill-3-2", name: "Ø3.2 VeloDrill", type: "drill", steps: [7], model: "drill", ring: "#e9ecef",
-    description: "Enlarges the pilot osteotomy according to the TLC drilling protocol. Low-heat cutting geometry; compatible with drill stops.",
-    tech: [{ label: "Diameter", value: "Ø3.2 mm" }, { label: "Speed", value: "800 rpm" }, { label: "Article", value: "066.1303" }] },
-  { id: "velodrill-3-7", name: "Ø3.7 VeloDrill", type: "drill", steps: [8], model: "drill", ring: "#6b7280",
-    description: "Final VeloDrill for a Ø4.5 mm TLC implant in medium bone. In hard bone the Ø4.2 drill (066.1306) follows before profiling.",
-    tech: [{ label: "Diameter", value: "Ø3.7 mm" }, { label: "Speed", value: "800 rpm" }, { label: "Article", value: "066.1305" }] },
-  { id: "profile-drill", name: "Ø4.5 TLC Profile Drill", type: "drill", steps: [9], model: "profile",
-    description: "Prepares the crestal bone for the implant shoulder in medium/hard bone, with a hard cortical layer, or for subcrestal placement.",
-    tech: [{ label: "Diameter", value: "Ø4.5 mm" }, { label: "Speed", value: "300 rpm" }, { label: "Article", value: "034.365" }] },
-  { id: "implant-driver", name: "TorcFit implant driver", type: "driver", steps: [10], model: "driver",
-    description: "Picks the implant up from the vial (audible click) and inserts it clockwise with the handpiece at max 15 rpm. A ratchet version completes the final position.",
-    tech: [{ label: "Connection", value: "TorcFit™" }, { label: "Handpiece, long", value: "066.4102" }] },
-  { id: "ratchet", name: "Ratchet & torque control", type: "ratchet", steps: [10], model: "ratchet",
-    description: "Two-part lever with direction knob for the final implant turns. Torque control devices carry 15/35 Ncm and 35–50/80 Ncm markings.",
-    tech: [{ label: "Ratchet", value: "046.119" }, { label: "Torque device", value: "046.049 · 066.1100" }] },
-  { id: "scs-screwdriver", name: "SCS screwdriver", type: "screwdriver", steps: [11], model: "scs",
-    description: "Picks up the healing cap by friction fit and seats it hand-tight in the TorcFit connection.",
-    tech: [{ label: "Tightening", value: "Hand-tight" }, { label: "For handpiece", value: "046.410–412" }] },
-  { id: "implant", name: "Straumann TLC implant Ø4.5 RT", type: "implant", steps: [10], model: "implant",
-    description: "Tissue-level implant with 1.8 mm smooth shoulder, Ø4.8 mm shoulder, apically tapered SLActive endosseous body and internal TorcFit connection. Roxolid.",
-    tech: [{ label: "Size", value: "Ø4.5 × 10 mm" }, { label: "Shoulder", value: "Ø4.8 mm · 1.8 mm smooth" }, { label: "Thread pitch", value: "1.8 mm" }, { label: "Connection", value: "TorcFit Ø2.7 · 2.8 mm deep" }] },
-  { id: "healing-cap", name: "RT healing cap 3 mm", type: "healing", steps: [11], model: "cap",
-    description: "Titanium healing cap covering the whole implant shoulder for transmucosal healing. Seated hand-tight with the SCS screwdriver.",
-    tech: [{ label: "Height", value: "3 mm" }, { label: "Article", value: "036.1203S" }, { label: "Torque", value: "Hand-tight" }] },
-  { id: "forceps", name: "Adson tissue forceps", type: "forceps", steps: [12, 13], model: "forceps",
-    description: "Fine toothed forceps to handle the flap margins gently while repositioning and suturing.",
-    tech: [{ label: "Type", value: "Adson, toothed" }] },
-  { id: "needle-holder", name: "Needle holder", type: "suture", steps: [13], model: "needleholder",
-    description: "Locking needle holder for passing the curved needle through both flaps and tying the surgical knot.",
-    tech: [{ label: "Type", value: "Locking" }] },
-  { id: "suture-needle", name: "Curved suture needle", type: "suture", steps: [13], model: "curvedneedle",
-    description: "3/8 circle reverse-cutting needle swaged to the monofilament suture.",
-    tech: [{ label: "Curvature", value: "3/8 circle" }] },
-  { id: "scissors", name: "Suture scissors", type: "suture", steps: [13], model: "scissors",
-    description: "Cuts the suture tails after each simple interrupted knot.",
-    tech: [{ label: "Type", value: "Suture scissors" }] },
-  { id: "suture", name: "Monofilament suture", type: "suture", steps: [13], model: "suture",
-    description: "5-0 monofilament for simple interrupted sutures approximating the flaps around the healing cap.",
-    tech: [{ label: "Material", value: "Monofilament 5-0" }] },
+  { id: "syringe", name: "Aspirating syringe", group: "Anaesthesia", steps: [1, 2], purpose: "Breech-loading cartridge syringe. The harpoon grips the stopper so the operator can aspirate before depositing.",
+    tech: [{ label: "Cartridge", value: "1.8 ml" }, { label: "Grip", value: "Thumb ring" }] },
+  { id: "needle", name: "Long needle, 27G", group: "Anaesthesia", steps: [1, 2], purpose: "Must be a long needle for the IAN block, so that the hub never reaches the mucosa. Not bent before use.",
+    tech: [{ label: "Diameter", value: "0.4 mm" }, { label: "Length", value: "about 30-35 mm" }, { label: "Alternative", value: "25G long, deflects less" }] },
+  { id: "scalpel", name: "#15C scalpel", group: "Access", steps: [3], purpose: "Narrow blade for the mid-crestal cut and the sulcular extensions at 45 and 47.",
+    tech: [{ label: "Blade", value: "#15C" }, { label: "Handle", value: "No. 3" }] },
+  { id: "elevator", name: "Molt 9 elevator", group: "Access", steps: [4], purpose: "Lifts gingiva and periosteum off the bone in one layer. The concave face stays against bone.",
+    tech: [{ label: "Broad end", value: "8.4 mm" }, { label: "Pointed end", value: "4.3 mm" }] },
+  { id: "retractor", name: "Minnesota retractor", group: "Access", steps: [3, 4], purpose: "Holds the cheek and the buccal flap out of the field.",
+    tech: [{ label: "Size", value: "140 × 20.5 mm" }] },
+  { id: "suction", name: "Surgical suction", group: "Access", steps: [3, 4, 12], purpose: "Fine cannula that keeps the field clear of blood and saline.", tech: [{ label: "Use", value: "Near the lingual side, never on the flap edge" }] },
+  { id: "motor", name: "Implant motor", group: "Drilling", steps: [5, 7, 8, 9, 10], purpose: "Drives the contra-angle and the saline pump. The speed changes with each step.", manufacturer: true,
+    tech: [{ label: "VeloDrill", value: "800 rpm" }, { label: "Profile Drill", value: "300 rpm" }, { label: "Implant", value: "max. 15 rpm" }] },
+  { id: "handpiece", name: "20:1 contra-angle", group: "Drilling", steps: [5, 7, 8, 9, 10], purpose: "Gears the motor down 20 times for torque at low speed. External spray cools the drill.",
+    tech: [{ label: "Reduction", value: "20:1" }, { label: "Shank", value: "Latch type, Ø2.35 mm" }] },
+  { id: "saline", name: "Sterile saline", group: "Drilling", steps: [5, 7, 8, 9, 12], purpose: "Constant cooling during drilling, then rinsing before closure.", manufacturer: true,
+    tech: [{ label: "Drilling", value: "Constant, pre-cooled" }, { label: "Fluid", value: "0.9% NaCl, sterile" }] },
+  { id: "pilot-2-2", name: "Ø2.2 Pilot Drill", group: "Drilling", steps: [5], purpose: "Defines position, axis and depth. Every later drill follows this channel.", manufacturer: true,
+    tech: [{ label: "Speed", value: "800 rpm" }, { label: "Marks", value: "4, 6, 8, bold 10-12 mm" }, { label: "Length", value: "34 mm, short" }, { label: "Article", value: "066.1301" }] },
+  { id: "alignment-pin", name: "Alignment pin Ø2.2", group: "Drilling", steps: [6], purpose: "Shows the axis against 45 and 47 and confirms depth. The 1 mm tip and groove calibrate a radiograph.", manufacturer: true,
+    tech: [{ label: "Length", value: "27 mm" }, { label: "Material", value: "TAN" }, { label: "Article", value: "046.799" }] },
+  { id: "velodrill-3-2", name: "Ø3.2 VeloDrill", group: "Drilling", steps: [7], purpose: "First enlargement for a Ø4.5 mm implant. The narrower leading step follows the pilot channel.", manufacturer: true,
+    tech: [{ label: "Speed", value: "800 rpm" }, { label: "Step", value: "Ø3.0 to Ø3.2 mm" }, { label: "Collar", value: "White" }, { label: "Article", value: "066.1303" }] },
+  { id: "velodrill-3-7", name: "Ø3.7 VeloDrill", group: "Drilling", steps: [8], purpose: "Last full-depth drill for a Ø4.5 mm implant in medium bone.", manufacturer: true,
+    tech: [{ label: "Speed", value: "800 rpm" }, { label: "Step", value: "Ø3.6 to Ø3.7 mm" }, { label: "Collar", value: "Grey" }, { label: "Article", value: "066.1305" }] },
+  { id: "profile-drill", name: "Ø4.5 Profile Drill", group: "Drilling", steps: [9], purpose: "Opens the cortical entrance to the implant diameter so the crest is not compressed.", manufacturer: true,
+    tech: [{ label: "Speed", value: "300 rpm" }, { label: "Length", value: "26 mm" }, { label: "Rings", value: "Green" }, { label: "Article", value: "034.365" }] },
+  { id: "implant", name: "TLC Ø4.5 RT, 10 mm", group: "Implant", steps: [10], purpose: "Tissue-level implant: matt SLActive body in bone, smooth neck through the mucosa. Roxolid.", manufacturer: true,
+    tech: [{ label: "Shoulder", value: "Ø4.8 mm" }, { label: "Smooth neck", value: "1.8 mm + 45° bevel" }, { label: "Thread", value: "Double, 1.8 mm per turn" }, { label: "Chip flutes", value: "4" }, { label: "Article", value: "035.7510S" }] },
+  { id: "implant-driver", name: "TorcFit driver, short", group: "Implant", steps: [10], purpose: "Clicks into the six-lobed connection. Dots at 1, 2 and 3 mm show the distance to the implant top.", manufacturer: true,
+    tech: [{ label: "Length", value: "21 mm" }, { label: "Handpiece", value: "066.4101" }, { label: "Ratchet", value: "066.4201" }, { label: "Note", value: "Long drivers are for anterior sites" }] },
+  { id: "ratchet", name: "Ratchet with torque control", group: "Implant", steps: [10], purpose: "Brings the implant to its final position by hand and shows the torque.", manufacturer: true,
+    tech: [{ label: "Ratchet", value: "046.119" }, { label: "Torque device", value: "066.1100" }, { label: "Scale", value: "0 / 35 / 50 / 80 Ncm" }] },
+  { id: "healing-cap", name: "RT healing cap", group: "Implant", steps: [11], purpose: "Seals the outer 45° shoulder and shapes the mucosa while it heals around the implant.", manufacturer: true,
+    tech: [{ label: "Diameter", value: "5.5 mm" }, { label: "Height", value: "2 mm (also 3 and 4.5)" }, { label: "Tightening", value: "By hand" }, { label: "Article", value: "036.1202S" }] },
+  { id: "scs-screwdriver", name: "SCS screwdriver", group: "Implant", steps: [11], purpose: "Six-lobed tip that holds the cap by friction while it is carried to the mouth.", manufacturer: true,
+    tech: [{ label: "Length", value: "21 mm, short" }, { label: "Article", value: "046.401" }] },
+  { id: "forceps", name: "Adson tissue forceps", group: "Closure", steps: [12, 13], purpose: "Fine 1×2 teeth steady the flap margin without crushing it.", tech: [{ label: "Length", value: "120 mm" }] },
+  { id: "needle-holder", name: "Crile-Wood needle holder", group: "Closure", steps: [13], purpose: "Carries the needle through both margins and ties the knot.", tech: [{ label: "Length", value: "150 mm" }, { label: "Suture range", value: "3-0 to 6-0" }] },
+  { id: "suture-needle", name: "3/8 suture needle", group: "Closure", steps: [13], purpose: "Reverse cutting: the third edge is on the outer curve, away from the wound margin.", tech: [{ label: "Arc length", value: "13 mm" }, { label: "Body", value: "about 0.5 mm" }] },
+  { id: "suture", name: "Monofilament suture", group: "Closure", steps: [13], purpose: "Synthetic monofilament collects less plaque than braided thread.", tech: [{ label: "Size", value: "4-0 or 5-0" }, { label: "5-0 thread", value: "0.10-0.15 mm" }] },
+  { id: "scissors", name: "Suture scissors", group: "Closure", steps: [13], purpose: "Trim the tails after the knot, leaving a few millimetres.", tech: [{ label: "Length", value: "115 mm" }] },
 ];
-
 export const instrumentById = (id: string) => INSTRUMENTS.find((i) => i.id === id);
-export const TYPE_LABEL: Record<InstrumentType, string> = {
-  anaesthesia: "Anaesthesia", incision: "Incision", elevation: "Elevation", retraction: "Retraction", suction: "Suction",
-  irrigation: "Irrigation", motor: "Motor", handpiece: "Handpiece", drill: "Drill", gauge: "Gauge", driver: "Driver",
-  ratchet: "Ratchet", screwdriver: "Screwdriver", implant: "Implant", healing: "Healing", forceps: "Forceps", suture: "Suture",
-};
+export const INSTRUMENT_GROUPS: InstrumentGroup[] = ["Anaesthesia", "Access", "Drilling", "Implant", "Closure"];

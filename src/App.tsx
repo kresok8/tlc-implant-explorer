@@ -1,45 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { useStore } from "./state/store";
-import { Header } from "./components/Header";
-import { Tools } from "./components/Tools";
-import { ViewSelector } from "./components/ViewSelector";
-import { SelectionLabel } from "./components/SelectionLabel";
-import { ProtocolBar } from "./components/ProtocolBar";
-import { AnatomyDrawer } from "./components/AnatomyDrawer";
-import { InstrumentDrawer } from "./components/InstrumentDrawer";
-import { InfoSheet } from "./components/InfoSheet";
-import { Intro } from "./components/Intro";
-import { LoadingAnatomy } from "./components/LoadingAnatomy";
+import { lazy, Suspense } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Shell } from "./components/Shell";
 
 const Scene = lazy(() => import("./three/Scene"));
+const bare = new URLSearchParams(location.search).has("capture");
 
-const CAPTURE = new URLSearchParams(location.search).has("capture");
+const Failed = () => (
+  <div className="failed" role="alert"><p>The 3D model could not start on this device.</p><button className="btn" onClick={() => location.reload()}>Try again</button></div>
+);
 
 export default function App() {
-  const sheet = useStore((s) => s.sheet);
-  const introDone = useStore((s) => s.introDone);
-  const [hint, setHint] = useState(false);
-  useEffect(() => { if (introDone) { setHint(true); const t = setTimeout(() => setHint(false), 5200); return () => clearTimeout(t); } }, [introDone]);
-
-  return (
-    <>
-      <div className={"app" + (CAPTURE ? " capture" : "")}>
-        <div className="viewport"><Suspense fallback={null}><Scene /></Suspense></div>
-        <LoadingAnatomy />
-        <div className={"ui" + (introDone && !CAPTURE ? "" : " hidden")}>
-          <Header />
-          <Tools />
-          <ViewSelector />
-          <SelectionLabel />
-          {hint && <div className="hint">Drag to rotate · pinch to zoom · tap anatomy</div>}
-          <ProtocolBar />
-          {sheet === "anatomy" && <AnatomyDrawer />}
-          {sheet === "instruments" && <InstrumentDrawer />}
-          {sheet === "info" && <InfoSheet />}
-        </div>
-        {!CAPTURE && <Intro />}
-      </div>
-      <div className="desktop-note">Designed for iPhone in portrait. Open on your phone for the full experience.</div>
-    </>
-  );
+  return <Shell bare={bare} scene={<ErrorBoundary fallback={<Failed />}><Suspense fallback={null}><Scene /></Suspense></ErrorBoundary>} />;
 }

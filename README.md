@@ -1,44 +1,42 @@
 # TLC Implant Explorer
 
-Interactive, mobile-only 3D walkthrough of a Straumann® TLC tissue-level implant workflow at FDI 46
-(healed site, Ø4.5 × 10 mm RT, medium-bone drilling protocol). Built as a rapid AI-assisted side project
-for LinkedIn. Designed for iPhone in portrait (360–430 px wide).
+A phone-first, interactive 3D walkthrough of one implant procedure: healed site FDI 46, Straumann TLC Ø4.5 RT, 10 mm,
+medium bone, transmucosal healing. Fourteen steps from the nerve block to the sutures, playable as one sequence or step by step.
+
+**For educational and personal use only. Not for commercial use.** Independent project, not affiliated with or endorsed by
+Straumann. It does not replace the manufacturer's instructions for use, clinical training, CBCT planning or professional judgement.
 
 ## Run
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # static output in dist/
+npm run dev        # http://localhost:5173/tlc-implant-explorer/
+npm run build      # static site in dist/ (set VITE_BASE=/ for a root domain)
 ```
 
-Deploy to Netlify with base directory `tlc-implant-explorer`, build command `npm run build`, publish `dist`
-(see `netlify.toml`). No backend, no login, no analytics.
+No backend, login, analytics or external requests.
 
-## What is in here
+## Where things are
 
-- `src/data/protocol.ts` – the 14-step protocol. Drill sequence, speeds and article numbers follow the
-  Straumann® TLC Implant System Technical Information 705650/en (12/2024), section 5.2.3.
-- `src/data/instruments.ts` – 24 instruments with only manufacturer-verified technical values.
-- `src/three/` – React Three Fiber scene: anatomy loader (meshopt GLB), shader-cut osteotomy, gingival flap,
-  procedural implant/healing cap/instruments, per-step surgical animation, camera presets, touch interaction.
-- `public/models/` – anatomy assets (see licence below).
-- `scripts/compress-models.mjs` – gltf-transform pipeline (weld, quantize, meshopt).
+- `src/data/protocol.ts`: the 14 steps. Every fact is tagged `straumann`, `clinical` or `model`.
+- `src/data/instruments.ts`, `sources.ts`: instrument data and references.
+- `src/data/site.json`: geometry and clearances measured by the anatomy pipeline.
+- `src/three/tissue.ts`: bone, gingiva, tooth and section shaders. The flap, the tissue around the cap and the drilled bed are analytic, not animations.
+- `src/three/Surgery.tsx`: choreography. Each step is a pure function of progress 0..1, so it can be scrubbed.
+- `src/three/instruments/`: instruments modelled to published dimensions.
+- `scripts/anatomy/build.sh`: rebuilds the jaw from the CBCT meshes.
+- `lab/`: development pages (turntable, scene poses, thumbnails). Not part of the build.
 
-The anatomy build pipeline (Python: voxel re-meshing of the healed ridge, procedural gingiva, canal
-centreline, nerve paths) lives outside the repo; its output is `public/models/*.glb` and
-`src/data/site.json`.
+## Sources and accuracy
 
-## Anatomy data and licence
+Manufacturer values: Straumann 705650/en (11-2024) and 707743/en (06-2026). Clinical values: listed in the app under "About this model".
+Where the two Straumann documents differ, the newer one is used (apical taper of the 10 mm implant). Not published by Straumann and
+therefore read from product images: number of drill flutes and the exact shape of the profile drill head.
 
-Mandible, maxillary alveolar process, teeth, inferior alveolar canals and sinus floors are derived from
-ToothFairy3 case F_026 (Bolelli F, Lumetti L, Vinayahalingam S et al., University of Modena and Reggio
-Emilia, https://ditto.ing.unimore.it/toothfairy3/), a segmented CBCT of one adult released under
-CC BY-SA 4.0. Surface meshes were obtained through the OMF Atlas import pipeline (choxos/OMFAtlas, MIT).
-The derived meshes in `public/models/` are redistributed under CC BY-SA 4.0. Tooth 46 was removed and the
-ridge re-modelled as healed; gingiva, nerves, implant and instruments are schematic teaching
-geometry, not segmented tissue.
+## Anatomy and licence
 
-Educational visualisation only. Not a substitute for the manufacturer's IFU, clinical training, CBCT planning
-or professional judgement. Straumann®, TLC, VeloDrill™, TorcFit™, SLActive® and Roxolid® are trademarks of
-Institut Straumann AG; this project is independent and not affiliated with Straumann.
+Mandible, teeth and mandibular canals derive from ToothFairy3, case F_026 (Bolelli F, Lumetti L, Vinayahalingam S et al.,
+University of Modena and Reggio Emilia, https://ditto.ing.unimore.it/toothfairy3/), published under **CC BY-NC-SA**, obtained
+through the OMF Atlas processing (MIT). The derived models in `public/models/` carry the same terms: attribution, non-commercial,
+share alike. Tooth 46 was removed and the ridge remodelled as healed. Gingiva, nerves outside the canal, implant and instruments
+are reconstructions. Straumann, TLC, VeloDrill, TorcFit, SLActive and Roxolid are trademarks of Institut Straumann AG.

@@ -1,177 +1,218 @@
 import type { ViewId } from "./views";
 import type { AnatomyKey } from "./anatomy";
+import site from "./site.json";
 
+/**
+ * Representative case: healed FDI 46, Straumann TLC Ø4.5 RT, 10 mm, MEDIUM bone, transmucosal healing.
+ *
+ * Origin of every fact:
+ *  - straumann: Straumann TLC Technical Information 705650/en (11-2024) and Basic Information Surgical 707743/en (06-2026)
+ *  - clinical:  peer-reviewed literature or teaching sources, listed in data/sources.ts. Decided per patient by the surgeon.
+ *  - model:     measured in this 3D model (one anonymised CBCT), not a recommendation
+ */
+export type FactSource = "straumann" | "clinical" | "model";
+export interface Fact { k: string; v: string; src: FactSource; safety?: boolean }
+export interface Phase { at: number; label: string }
+export type StepGroup = "Anaesthesia" | "Access" | "Osteotomy" | "Implant" | "Closure";
 export type SurgicalState =
-  | "intact" | "incision" | "flap" | "pilot" | "pin" | "d32" | "d37" | "profile"
+  | "ianb" | "buccal" | "incision" | "flap" | "pilot" | "pin" | "d32" | "d37" | "profile"
   | "implant" | "healing" | "closed" | "sutured" | "final";
 
-export interface Fact { k: string; v: string; safety?: boolean; wide?: boolean }
-
 export interface ProtocolStep {
-  id: number;
-  slug: string;
-  shortLabel: string;
-  title: string;
-  instrumentIds: string[];
-  cameraView: ViewId;
-  anatomyFocus: AnatomyKey[];
-  surgicalState: SurgicalState;
-  /** rpm and irrigation come from Straumann 705650/en (12/2024) where given */
-  technical?: { rpm?: number; irrigation?: string; torque?: string; depthMm?: number; diameterMm?: number; article?: string };
+  id: number; slug: string; shortLabel: string; title: string; group: StepGroup;
+  instrumentIds: string[]; cameraView: ViewId; surgicalState: SurgicalState;
+  /** nerves shown automatically while this step is active */
+  focus: AnatomyKey[];
+  /** seconds */ duration: number;
+  /** captions synchronised with the animation, `at` in 0..1 of the step */
+  phases: Phase[];
   facts: Fact[];
 }
 
-/**
- * Representative TLC Ø4.5 mm RT, 10 mm, MEDIUM bone workflow.
- * Drill sequence, speeds and article numbers: Straumann® TLC Implant System – Technical Information
- * 705650/en, section 5.2.3 "Workflow for TLC Ø 4.5 mm" (12/2024).
- * Medium bone: Ø2.2 pilot → alignment pin → Ø3.2 → Ø3.7 → Ø4.5 Profile Drill → implant.
- */
+const M = site.metrics;
+const mm = (v: number) => `${v.toFixed(1)} mm`;
+
 export const PROTOCOL: ProtocolStep[] = [
   {
-    id: 1, slug: "ian-block", shortLabel: "IAN", title: "Inferior alveolar nerve block",
-    instrumentIds: ["syringe", "needle"], cameraView: "block", anatomyFocus: ["ian", "lingualNerve"], surgicalState: "intact",
+    id: 1, slug: "ian-block", shortLabel: "IAN block", title: "Inferior alveolar nerve block", group: "Anaesthesia",
+    instrumentIds: ["syringe", "needle"], cameraView: "block", surgicalState: "ianb", focus: ["ian", "lingualNerve"], duration: 12,
+    phases: [
+      { at: 0, label: "Barrel over 34 and 35, parallel to the occlusal plane" }, { at: 0.14, label: "Advance towards the medial ramus" },
+      { at: 0.46, label: "Gentle bone contact" }, { at: 0.54, label: "Withdraw about 1 mm" }, { at: 0.62, label: "Aspirate" },
+      { at: 0.7, label: "Deposit slowly above the foramen" }, { at: 0.92, label: "Withdraw" },
+    ],
     facts: [
-      { k: "Target", v: "Right IAN at mandibular foramen" },
-      { k: "Approach", v: "Barrel over contralateral premolars" },
-      { k: "Landmarks", v: "Coronoid notch · pterygomandibular raphe · medial ramus", wide: true },
-      { k: "Safety", v: "Bone contact, withdraw slightly, aspirate, then inject", safety: true, wide: true },
+      { k: "Approach", v: "From the opposite premolars, 6-10 mm above the occlusal plane", src: "clinical" },
+      { k: "Depth", v: "Bone at about 20-25 mm, then back 1 mm", src: "clinical" },
+      { k: "Safety", v: "Aspirate first. The hub stays outside the mucosa", src: "clinical", safety: true },
     ],
   },
   {
-    id: 2, slug: "long-buccal", shortLabel: "Buccal", title: "Long buccal nerve anaesthesia",
-    instrumentIds: ["syringe", "needle"], cameraView: "vestibule", anatomyFocus: ["buccalNerve"], surgicalState: "intact",
+    id: 2, slug: "long-buccal", shortLabel: "Buccal", title: "Long buccal block", group: "Anaesthesia",
+    instrumentIds: ["syringe", "needle"], cameraView: "vestibule", surgicalState: "buccal", focus: ["buccalNerve"], duration: 8,
+    phases: [
+      { at: 0, label: "Syringe on the same side, buccal to the teeth" }, { at: 0.22, label: "Enter distobuccal to 48" },
+      { at: 0.45, label: "Light contact, aspirate" }, { at: 0.56, label: "Deposit" }, { at: 0.86, label: "Withdraw" },
+    ],
     facts: [
-      { k: "Target", v: "Long buccal nerve, buccal vestibule" },
-      { k: "Site", v: "Distal & buccal to last molar" },
-      { k: "Purpose", v: "Buccal soft tissue of molar region", wide: true },
-      { k: "Note", v: "Educational visualisation, not a dosing guide", safety: true, wide: true },
+      { k: "Entry", v: "Distobuccal to the last molar, here 48", src: "clinical" },
+      { k: "Depth", v: "Shallow, about 3-4 mm", src: "clinical" },
+      { k: "Check", v: "Probe the mucosa at 46 before the incision", src: "clinical", safety: true },
     ],
   },
   {
-    id: 3, slug: "incision", shortLabel: "Incision", title: "Crestal incision",
-    instrumentIds: ["scalpel", "retractor", "suction"], cameraView: "occlusal", anatomyFocus: ["gingiva"], surgicalState: "incision",
+    id: 3, slug: "incision", shortLabel: "Incision", title: "Mid-crestal incision", group: "Access",
+    instrumentIds: ["scalpel", "retractor", "suction"], cameraView: "incision", surgicalState: "incision", focus: [], duration: 8,
+    phases: [
+      { at: 0, label: "#15C blade, start at 47" }, { at: 0.16, label: "One stroke along the crest, down to bone" },
+      { at: 0.72, label: "Continue into the sulcus of 45" }, { at: 0.88, label: "Incision complete" },
+    ],
     facts: [
-      { k: "Blade", v: "#15C on #3 handle" },
-      { k: "Design", v: "Mid-crestal, 46 healed site" },
-      { k: "Extension", v: "Sulcular around 45 and 47, full thickness to bone", wide: true },
+      { k: "Design", v: "Mid-crestal, sulcular at 45 and 47, no releasing cuts", src: "clinical" },
+      { k: "Keratinised tissue", v: "Keep at least 2 mm on each flap", src: "clinical" },
+      { k: "Depth", v: "Full thickness, blade on bone", src: "clinical" },
     ],
   },
   {
-    id: 4, slug: "flap", shortLabel: "Flap", title: "Full-thickness flap elevation",
-    instrumentIds: ["elevator", "retractor", "suction"], cameraView: "clinician", anatomyFocus: ["mandible"], surgicalState: "flap",
+    id: 4, slug: "flap", shortLabel: "Flap", title: "Full-thickness flap", group: "Access",
+    instrumentIds: ["elevator", "retractor", "suction"], cameraView: "field", surgicalState: "flap", focus: [], duration: 9,
+    phases: [
+      { at: 0, label: "Elevator under the periosteum" }, { at: 0.15, label: "Raise the buccal flap" },
+      { at: 0.56, label: "Raise the lingual side only as far as needed" }, { at: 0.86, label: "Crest exposed, level and wide enough" },
+    ],
     facts: [
-      { k: "Layer", v: "Mucoperiosteal, subperiosteal" },
-      { k: "Exposure", v: "Crestal bone, buccal & lingual plates" },
-      { k: "Check", v: "Ridge width for Ø4.5 mm (≥ 1 mm bone each side)", wide: true },
-      { k: "Safety", v: "Identify mental foramen region anteriorly", safety: true, wide: true },
+      { k: "Ridge needed", v: "At least 7.5 mm: Ø4.5 plus 1.5 mm each side", src: "straumann" },
+      { k: "In this model", v: `Buccal ${mm(M.buccalPlate)}, lingual ${mm(M.lingualPlate)} beside the implant`, src: "model" },
+      { k: "Safety", v: "Keep the lingual periosteum intact, no sharp dissection", src: "clinical", safety: true },
     ],
   },
   {
-    id: 5, slug: "pilot", shortLabel: "Ø2.2", title: "Pilot osteotomy",
-    instrumentIds: ["pilot-2-2", "handpiece", "motor", "irrigation"], cameraView: "clinician", anatomyFocus: ["mandible", "ian"], surgicalState: "pilot",
-    technical: { rpm: 800, irrigation: "Continuous sterile saline", depthMm: 10, diameterMm: 2.2, article: "066.1301" },
+    id: 5, slug: "pilot", shortLabel: "Ø2.2", title: "Ø2.2 Pilot Drill", group: "Osteotomy",
+    instrumentIds: ["pilot-2-2", "handpiece", "motor", "saline"], cameraView: "field", surgicalState: "pilot", focus: ["ian"], duration: 11,
+    phases: [
+      { at: 0, label: "Ø2.2, blue collar" }, { at: 0.2, label: "Set position and axis" }, { at: 0.3, label: "Intermittent drilling under saline" },
+      { at: 0.76, label: "Stop at the lower edge of the bold band, 10 mm" }, { at: 0.86, label: "Withdraw while rotating" },
+    ],
     facts: [
-      { k: "Rotation", v: "800 rpm" },
-      { k: "Irrigation", v: "Continuous sterile saline" },
-      { k: "Depth", v: "To 10 mm mark · tip adds up to 0.5 mm" },
-      { k: "Safety", v: "Maintain planned distance to mandibular canal", safety: true },
+      { k: "Speed", v: "800 rpm, intermittent, cooled sterile saline", src: "straumann" },
+      { k: "Depth", v: "10 mm mark. The tip cuts up to 0.5 mm deeper", src: "straumann" },
+      { k: "Safety", v: "Keep at least 2 mm to the mandibular canal", src: "straumann", safety: true },
     ],
   },
   {
-    id: 6, slug: "pin", shortLabel: "Pin", title: "Alignment pin & depth check",
-    instrumentIds: ["alignment-pin"], cameraView: "buccal", anatomyFocus: ["mandible", "ian", "teeth"], surgicalState: "pin",
-    technical: { article: "046.799" },
+    id: 6, slug: "pin", shortLabel: "Pin", title: "Alignment pin", group: "Osteotomy",
+    instrumentIds: ["alignment-pin"], cameraView: "buccal", surgicalState: "pin", focus: ["ian"], duration: 7,
+    phases: [
+      { at: 0, label: "Ø2.2 pin into the pilot osteotomy" }, { at: 0.5, label: "Read the depth at the crest: 10 mm" }, { at: 0.72, label: "Check the axis between 45 and 47" },
+    ],
     facts: [
-      { k: "Instrument", v: "Alignment pin Ø2.2 / Ø2.8" },
-      { k: "Check", v: "Axis, parallelism, depth" },
-      { k: "Position", v: "Prosthetically centred between 45 and 47", wide: true },
-      { k: "Safety", v: "Radiograph if canal proximity uncertain", safety: true, wide: true },
+      { k: "Check", v: "Axis, position and depth before widening", src: "straumann" },
+      { k: "To the teeth", v: `At least 1.5 mm. Here ${mm(M.to45)} to 45 and ${mm(M.to47)} to 47`, src: "straumann" },
+      { k: "Radiograph", v: "The 1 mm tip and groove show image distortion", src: "straumann" },
     ],
   },
   {
-    id: 7, slug: "d32", shortLabel: "Ø3.2", title: "Ø3.2 VeloDrill",
-    instrumentIds: ["velodrill-3-2", "handpiece", "motor", "irrigation"], cameraView: "clinician", anatomyFocus: ["mandible", "ian"], surgicalState: "d32",
-    technical: { rpm: 800, irrigation: "Continuous sterile saline", depthMm: 10, diameterMm: 3.2, article: "066.1303" },
+    id: 7, slug: "d32", shortLabel: "Ø3.2", title: "Ø3.2 VeloDrill", group: "Osteotomy",
+    instrumentIds: ["velodrill-3-2", "handpiece", "motor", "saline"], cameraView: "field", surgicalState: "d32", focus: ["ian"], duration: 10,
+    phases: [
+      { at: 0, label: "Ø3.2, white collar" }, { at: 0.2, label: "Follow the pilot axis" }, { at: 0.3, label: "Intermittent drilling under saline" },
+      { at: 0.76, label: "10 mm reached" }, { at: 0.86, label: "Withdraw while rotating" },
+    ],
     facts: [
-      { k: "Purpose", v: "Sequential osteotomy enlargement" },
-      { k: "Rotation", v: "800 rpm" },
-      { k: "Irrigation", v: "Continuous sterile saline" },
-      { k: "Safety", v: "Never undersize length with Ø3.2 for Ø4.5 implants", safety: true },
+      { k: "Speed", v: "800 rpm, intermittent, cooled sterile saline", src: "straumann" },
+      { k: "Drill", v: "Stepped: Ø3.0 leading, Ø3.2 cutting", src: "straumann" },
+      { k: "Heat", v: "Keep bone below 47 °C", src: "clinical", safety: true },
     ],
   },
   {
-    id: 8, slug: "d37", shortLabel: "Ø3.7", title: "Ø3.7 VeloDrill",
-    instrumentIds: ["velodrill-3-7", "handpiece", "motor", "irrigation"], cameraView: "clinician", anatomyFocus: ["mandible", "ian"], surgicalState: "d37",
-    technical: { rpm: 800, irrigation: "Continuous sterile saline", depthMm: 10, diameterMm: 3.7, article: "066.1305" },
+    id: 8, slug: "d37", shortLabel: "Ø3.7", title: "Ø3.7 VeloDrill", group: "Osteotomy",
+    instrumentIds: ["velodrill-3-7", "handpiece", "motor", "saline"], cameraView: "field", surgicalState: "d37", focus: ["ian"], duration: 10,
+    phases: [
+      { at: 0, label: "Ø3.7, grey collar" }, { at: 0.2, label: "Same axis, same depth" }, { at: 0.3, label: "Intermittent drilling under saline" },
+      { at: 0.76, label: "10 mm reached" }, { at: 0.86, label: "Withdraw while rotating" },
+    ],
     facts: [
-      { k: "Purpose", v: "Final drill, medium bone" },
-      { k: "Rotation", v: "800 rpm" },
-      { k: "Irrigation", v: "Continuous sterile saline" },
-      { k: "Bone density", v: "Hard bone adds Ø4.2 (066.1306) before profiling", wide: true },
+      { k: "Speed", v: "800 rpm, intermittent, cooled sterile saline", src: "straumann" },
+      { k: "Medium bone", v: "Last full-depth drill for Ø4.5", src: "straumann" },
+      { k: "Hard bone", v: "Would add Ø4.2 before the profile drill", src: "straumann" },
     ],
   },
   {
-    id: 9, slug: "profile", shortLabel: "Profile", title: "Ø4.5 TLC Profile Drill",
-    instrumentIds: ["profile-drill", "handpiece", "motor", "irrigation"], cameraView: "occlusal", anatomyFocus: ["mandible"], surgicalState: "profile",
-    technical: { rpm: 300, irrigation: "Continuous sterile saline", diameterMm: 4.5, article: "034.365" },
+    id: 9, slug: "profile", shortLabel: "Profile", title: "Ø4.5 Profile Drill", group: "Osteotomy",
+    instrumentIds: ["profile-drill", "handpiece", "motor", "saline"], cameraView: "field", surgicalState: "profile", focus: ["ian"], duration: 9,
+    phases: [
+      { at: 0, label: "Ø4.5 Profile Drill, green rings" }, { at: 0.2, label: "Slow to 300 rpm" }, { at: 0.3, label: "Widen the cortical entrance" },
+      { at: 0.72, label: "Cutting head level with the crest" }, { at: 0.86, label: "Withdraw while rotating" },
+    ],
     facts: [
-      { k: "Rotation", v: "300 rpm" },
-      { k: "Irrigation", v: "Continuous sterile saline" },
-      { k: "Indication", v: "Medium/hard bone or hard cortical layer · subcrestal placement", wide: true },
-      { k: "Purpose", v: "Shapes crest for the tissue-level shoulder", wide: true },
+      { k: "Speed", v: "300 rpm, not 800", src: "straumann", safety: true },
+      { k: "Depth", v: "Until the head is flush with the crest", src: "straumann" },
+      { k: "When", v: "Medium and hard bone. Skipped in soft bone", src: "straumann" },
     ],
   },
   {
-    id: 10, slug: "implant", shortLabel: "TLC", title: "TLC implant insertion",
-    instrumentIds: ["implant", "implant-driver", "handpiece", "ratchet"], cameraView: "clinician", anatomyFocus: ["implant", "mandible"], surgicalState: "implant",
-    technical: { rpm: 15, torque: "≥ 35 Ncm for immediate function" },
+    id: 10, slug: "implant", shortLabel: "Implant", title: "TLC implant placement", group: "Implant",
+    instrumentIds: ["implant", "implant-driver", "handpiece", "ratchet"], cameraView: "field", surgicalState: "implant", focus: ["ian"], duration: 13,
+    phases: [
+      { at: 0, label: "TLC Ø4.5 RT, 10 mm on the TorcFit driver" }, { at: 0.18, label: "Clockwise, up to 15 rpm" },
+      { at: 0.66, label: "Ratchet to the final position" }, { at: 0.86, label: "SLActive margin at bone level" },
+    ],
     facts: [
-      { k: "Implant", v: "TLC Ø4.5 × 10 mm RT · SLActive" },
-      { k: "Rotation", v: "Clockwise · max 15 rpm" },
-      { k: "Final position", v: "SLActive margin at bone level · ratchet for last turns", wide: true },
-      { k: "Torque", v: "Avoid excessive insertion torque (bone resorption)", safety: true, wide: true },
+      { k: "Speed", v: "Max. 15 rpm, 1.8 mm deeper per turn", src: "straumann" },
+      { k: "Position", v: "SLActive margin at bone level, 1.8 mm smooth neck above", src: "straumann" },
+      { k: "Torque", v: "At least 35 Ncm only for immediate function. Avoid excess", src: "straumann", safety: true },
     ],
   },
   {
-    id: 11, slug: "healing", shortLabel: "Healing", title: "RT healing cap",
-    instrumentIds: ["healing-cap", "scs-screwdriver"], cameraView: "buccal", anatomyFocus: ["implant"], surgicalState: "healing",
-    technical: { torque: "Hand-tight", article: "036.1203S" },
+    id: 11, slug: "healing", shortLabel: "Healing cap", title: "RT healing cap", group: "Implant",
+    instrumentIds: ["healing-cap", "scs-screwdriver"], cameraView: "cap", surgicalState: "healing", focus: [], duration: 8,
+    phases: [
+      { at: 0, label: "Connection clean and free of blood" }, { at: 0.18, label: "Cap carried on the SCS screwdriver" },
+      { at: 0.46, label: "Hand-tighten" }, { at: 0.82, label: "Verify full seating" },
+    ],
     facts: [
-      { k: "Component", v: "RT healing cap 3 mm · titanium" },
-      { k: "Tightening", v: "Hand-tight, SCS screwdriver" },
-      { k: "Check", v: "Clean connection · verify seating before closure", wide: true },
-      { k: "Healing", v: "Transmucosal healing over the shoulder", wide: true },
+      { k: "Cap", v: "RT Ø5.5 mm, height 2 mm. Match the height to the mucosa", src: "straumann" },
+      { k: "Tightening", v: "By hand with the SCS screwdriver", src: "straumann" },
+      { k: "Check", v: "Seating confirmed before closing the flap", src: "straumann", safety: true },
     ],
   },
   {
-    id: 12, slug: "irrigation", shortLabel: "Irrigation", title: "Irrigation & flap repositioning",
-    instrumentIds: ["irrigation", "suction", "forceps"], cameraView: "occlusal", anatomyFocus: ["gingiva", "implant"], surgicalState: "closed",
+    id: 12, slug: "closure", shortLabel: "Closure", title: "Rinse and reposition the flap", group: "Closure",
+    instrumentIds: ["saline", "suction", "forceps"], cameraView: "field", surgicalState: "closed", focus: [], duration: 8,
+    phases: [
+      { at: 0, label: "Rinse with sterile saline" }, { at: 0.34, label: "Lay the flaps back" }, { at: 0.72, label: "Tissue adapted around the cap" },
+    ],
     facts: [
-      { k: "Irrigation", v: "Sterile saline, remove debris" },
-      { k: "Flap", v: "Adapt around healing cap" },
-      { k: "Goal", v: "Tension-free, tissue closely approximated to the cap", wide: true },
+      { k: "Healing", v: "Transmucosal: the cap stays exposed", src: "straumann" },
+      { k: "Adaptation", v: "Margins meet passively, without tension", src: "clinical" },
+      { k: "Clean", v: "No tissue or debris between cap and shoulder", src: "straumann" },
     ],
   },
   {
-    id: 13, slug: "suture", shortLabel: "Suture", title: "Suturing",
-    instrumentIds: ["needle-holder", "forceps", "suture-needle", "suture", "scissors"], cameraView: "occlusal", anatomyFocus: ["gingiva"], surgicalState: "sutured",
+    id: 13, slug: "suture", shortLabel: "Sutures", title: "Interrupted sutures", group: "Closure",
+    instrumentIds: ["needle-holder", "suture-needle", "forceps", "suture", "scissors"], cameraView: "suture", surgicalState: "sutured", focus: [], duration: 14,
+    phases: [
+      { at: 0, label: "Needle enters 2-3 mm from the margin" }, { at: 0.1, label: "Buccal to lingual, mesial to the cap" }, { at: 0.36, label: "Surgeon's knot beside the incision" },
+      { at: 0.5, label: "Second suture, distal to the cap" }, { at: 0.8, label: "Knot and cut" }, { at: 0.92, label: "Closed around the cap" },
+    ],
     facts: [
-      { k: "Technique", v: "Simple interrupted sutures" },
-      { k: "Material", v: "Monofilament, 5-0" },
-      { k: "Goal", v: "Tight seal, flaps approximated around the cap", wide: true },
+      { k: "Technique", v: "Simple interrupted, mesial and distal to the cap", src: "clinical" },
+      { k: "Material", v: "4-0 or 5-0 synthetic monofilament, 3/8 reverse cutting", src: "clinical" },
+      { k: "Removal", v: "Usually after 7-14 days", src: "clinical" },
     ],
   },
   {
-    id: 14, slug: "final", shortLabel: "Final", title: "Final safety assessment",
-    instrumentIds: [], cameraView: "ian", anatomyFocus: ["implant", "ian"], surgicalState: "final",
+    id: 14, slug: "final", shortLabel: "Final check", title: "Final check", group: "Closure",
+    instrumentIds: [], cameraView: "ian", surgicalState: "final", focus: ["ian"], duration: 6,
+    phases: [{ at: 0, label: "Implant apex to canal, measured in this model" }],
     facts: [
-      { k: "Verify", v: "Cap seating · radiograph" },
-      { k: "Healing", v: "SLActive: ≥ 3–4 weeks in good bone" },
-      { k: "Canal", v: "Apex-to-canal clearance in this model shown below", safety: true, wide: true },
+      { k: "Canal clearance", v: `${mm(M.apexToCanal)} here. Minimum 2 mm`, src: "model", safety: true },
+      { k: "Radiograph", v: "Periapical: cap seated, rough margin at bone level", src: "clinical" },
+      { k: "Loading", v: "SLActive: at least 3-4 weeks in good bone, 8 in cancellous", src: "straumann" },
     ],
   },
 ];
 
 export const stepById = (id: number) => PROTOCOL[id - 1];
-export const DRILL_STEPS = new Set([5, 7, 8, 9]);
+export const GROUPS: StepGroup[] = ["Anaesthesia", "Access", "Osteotomy", "Implant", "Closure"];
+export const SOURCE_LABEL: Record<FactSource, string> = { straumann: "Straumann", clinical: "Clinical", model: "This model" };
