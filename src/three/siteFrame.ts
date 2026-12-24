@@ -24,4 +24,9 @@ const grid = (g: number[][], b: number, m: number) => { const x = THREE.MathUtil
 export const gingivaTop = (b: number, m: number) => grid(h.ging, b, m);
 export const boneTop = (b: number, m: number) => grid(h.bone, b, m);
 /** distance from the drill axis to the canal wall at a given depth below the crest */
-export const canalAtDepth = (d: number) => { const a = site.canalByDepth, x = THREE.MathUtils.clamp(d / 0.5, 0, a.length - 1.001), i = Math.floor(x); return a[i] + (a[i + 1] - a[i]) * (x - i); };
+const lookup = (a: number[], d: number) => { const x = THREE.MathUtils.clamp(d / 0.5, 0, a.length - 1.001), i = Math.floor(x); return a[i] + (a[i + 1] - a[i]) * (x - i); };
+/** shortest distance to the canal wall, measured in the CBCT volume: drill tip on the axis, and the inserted implant */
+export const canalAtDepth = (d: number) => lookup(site.canalByDepth, d);
+export const canalAtImplantDepth = (d: number) => lookup(site.implantCanalByDepth, d);
+/** scalpel tip (buccal, up) along the incision: sulcus of 47, crest, sulcus of 45. `m` = mesial */
+export const incisionAt = (m: number): [number, number] => { const a = site.incisionPath, x = THREE.MathUtils.clamp((m - a[0][2]) / (a[1][2] - a[0][2]), 0, a.length - 1.001), i = Math.floor(x), f = x - i; return [a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f]; };

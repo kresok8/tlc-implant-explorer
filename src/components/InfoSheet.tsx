@@ -17,6 +17,7 @@ export function InfoSheet({ closing }: { closing?: boolean }) {
           <div><dt>From a CBCT</dt><dd>Mandible, teeth and mandibular canal, segmented from one anonymised adult.</dd></div>
           <div><dt>Changed</dt><dd>Tooth 46 removed and the ridge remodelled as healed.</dd></div>
           <div><dt>Reconstructed</dt><dd>Gingiva, nerves outside the canal, implant and instruments.</dd></div>
+          <div><dt>Not shown</dt><dd>Cheek, tongue, muscles, vessels and the soft tissue around the nerve block.</dd></div>
         </dl>
         <p>Distances marked "This model" are measured in this one scan. They are not recommendations.</p>
 

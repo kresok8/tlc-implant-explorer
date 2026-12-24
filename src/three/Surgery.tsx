@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { live, useStore } from "../state/store";
 import { PROTOCOL, type SurgicalState } from "../data/protocol";
-import { BUCCAL, MESIAL, OCCLUSAL, SITE, SITE_QUAT, UP, canalAtDepth, gingivaTop, local, point } from "./siteFrame";
+import { BUCCAL, MESIAL, OCCLUSAL, SITE, SITE_QUAT, UP, canalAtDepth, canalAtImplantDepth, incisionAt, gingivaTop, local, point } from "./siteFrame";
 import { bedProfile, bedWallMaterial, U } from "./tissue";
 import { latheGeometry, mat, tube } from "./kit";
 import { CAP, PROFILE, TLC, buildAlignmentPin, buildDriverHandpiece, buildDriverRatchet, buildHealingCap, buildImplant, buildProfileDrill, buildRatchet, buildScrewdriver, buildVeloDrill } from "./instruments/rotary";
@@ -110,19 +110,21 @@ export function Surgery() {
 
     switch (s) {
       case "ianb": {
-        show(S.syringe); const tgt = point(SITE.ianBlock.contact), ax = point(SITE.ianBlock.dir).negate().normalize(); aim(S.syringe, ax, OCCLUSAL);
+        show(S.syringe); const tgt = point(SITE.ianBlock.contact), ax = point(SITE.ianBlock.dir).negate().normalize(); aim(S.syringe, ax, new V3(...(SITE.needleBone.ianb as [number, number, number])));   // bevel towards bone
         const back = p < 0.14 ? 27 : p < 0.46 ? mix(27, 0, es(p, 0.14, 0.46)) : p < 0.54 ? 0 : p < 0.92 ? es(p, 0.54, 0.6) * 1.1 : mix(1.1, 34, es(p, 0.92, 1)); S.syringe.position.copy(tgt).addScaledVector(ax, back + (p < 0.14 ? mix(26, 0, es(p, 0, 0.13)) : 0));
         S.syringe.userData.setAspirating(es(p, 0.62, 0.65) * (1 - es(p, 0.67, 0.7))); const inj = seg(p, 0.7, 0.9); S.syringe.userData.setInjected(1.5 * inj);
         if (inj > 0) { S.depot.visible = st.introDone; S.depot.position.copy(tgt).addScaledVector(ax, 1.2); const r = 5.2 * Math.cbrt(inj); S.depot.scale.set(r * 0.62, r, r); (S.depot.material as THREE.MeshPhysicalMaterial).opacity = 0.34 * (1 - es(p, 0.93, 1) * 0.6); } break;
       }
       case "buccal": {
-        show(S.syringe); const e = point(SITE.longBuccalEntry), ax = new V3(-0.34, 0.1, 1).normalize(); aim(S.syringe, ax, OCCLUSAL); const back = p < 0.22 ? mix(40, 7, es(p, 0, 0.18)) : p < 0.45 ? mix(7, -3.2, es(p, 0.22, 0.44)) : p < 0.86 ? -3.2 : mix(-3.2, 40, es(p, 0.86, 1)); S.syringe.position.copy(e).addScaledVector(ax, back);
+        show(S.syringe); const e = point(SITE.longBuccalEntry), ax = new V3(-0.34, 0.1, 1).normalize(); aim(S.syringe, ax, new V3(...(SITE.needleBone.buccal as [number, number, number]))); const back = p < 0.22 ? mix(40, 7, es(p, 0, 0.18)) : p < 0.45 ? mix(7, -3.2, es(p, 0.22, 0.44)) : p < 0.86 ? -3.2 : mix(-3.2, 40, es(p, 0.86, 1)); S.syringe.position.copy(e).addScaledVector(ax, back);
         S.syringe.userData.setAspirating(es(p, 0.46, 0.49) * (1 - es(p, 0.52, 0.55))); const inj = seg(p, 0.56, 0.84); S.syringe.userData.setInjected(1.5 + 0.3 * inj); if (inj > 0) { S.depot.visible = st.introDone; S.depot.position.copy(e).addScaledVector(ax, -2.6); S.depot.scale.setScalar(2.6 * Math.cbrt(inj)); (S.depot.material as THREE.MeshPhysicalMaterial).opacity = 0.34 * (1 - es(p, 0.88, 1) * 0.6); } break;
       }
       case "incision": {
-        show(S.scalpel); const k = es(p, 0.16, 0.74), m = mix(-5.7, 7.2, k), sulcus = es(p, 0.74, 0.88); const ax = dir(0.34, 0.86, 0.72); aim(S.scalpel, ax, BUCCAL.clone().multiplyScalar(-1)); S.scalpel.rotateY(0);
-        const surf = gingivaTop(0, Math.max(-6, Math.min(6.4, m))); if (p < 0.16) track(p, [[0, 16, 30, 26], [0.12, 1.5, 7, -4], [0.16, 0, gingivaTop(0, -5.7) - 1.7, -5.7]], S.scalpel.position); else if (p < 0.88) local(3.0 * sulcus * 1.0, surf - 1.75 + 0.5 * sulcus, m + 1.6 * sulcus, S.scalpel.position); else track(p, [[0.88, 3, surf - 1.2, 8.8], [1, 18, 30, 30]], S.scalpel.position);
-        cut = p > 0.15 ? 1 : 0; cutTo = p > 0.15 ? m + 0.25 : -99; show(S.suction); aim(S.suction, dir(-0.35, 0.9, 0.3), dir(-1, 0.1, 0.35)); track(p, [[0, -22, 26, 22], [0.14, -6.3, 1.4, -5.2], [0.8, -6.3, 1.0, 3.4], [1, -26, 28, 22]], S.suction.position); break;
+        // sulcus of 47, along the crest, sulcus of 45: the tip follows the measured path, the handle leans buccally past the crowns
+        show(S.scalpel); const m = mix(-8.4, 8.6, es(p, 0.16, 0.86)), [sb, iu] = incisionAt(m), lean = 0.34 + 0.6 * es(m, 2, 7) + 0.3 * es(-m, 5, 8); aim(S.scalpel, dir(lean, 0.86, 0.72 - 0.75 * es(m, 0, 7)), BUCCAL.clone().negate());
+        const ib = sb - (lean / 0.86) * 1.75 * (1 - es(Math.abs(m), 3.4, 5.2));   // a leaning blade still enters the mucosa on the crestal line
+        if (p < 0.16) { const [b0, u0] = incisionAt(-8.4); track(p, [[0, 22, 30, 20], [0.11, b0 + 2.5, u0 + 6, -8.4], [0.16, b0, u0, -8.4]], S.scalpel.position); } else if (p < 0.88) local(ib, iu, m, S.scalpel.position); else track(p, [[0.88, ib, iu, 8.6], [0.92, ib + 2.5, iu + 6, 8.8], [1, 22, 30, 28]], S.scalpel.position);
+        cut = p > 0.15 ? 1 : 0; cutTo = p > 0.16 ? Math.min(m, 7.2) + 0.25 : -99; show(S.suction); aim(S.suction, dir(-0.35, 0.9, 0.3), dir(-1, 0.1, 0.35)); track(p, [[0, -22, 26, 22], [0.14, -6.3, 1.4, -5.2], [0.8, -6.3, 1.0, 3.4], [1, -26, 28, 22]], S.suction.position); break;
       }
       case "flap": {
         const kb = es(p, 0.15, 0.55), kl = es(p, 0.58, 0.84); openB = kb; openL = kl; bleed = 0.75 * Math.max(kb, kl); show(S.elevator);
@@ -141,7 +143,7 @@ export function Surgery() {
         implant = st.introDone; const ang = -((9.4 - h) / TLC.lead) * Math.PI * 2; I.rotateY(ang); prof.x = PROFILE.head;
         if (p < 0.7) { show(S.dh); const lift = es(p, 0.65, 0.7); S.dh.position.copy(I.position).addScaledVector(UP, TLC.top + lift * 26).addScaledVector(MESIAL, lift * 26).addScaledVector(BUCCAL, lift * 18); (S.dh.userData.spin as THREE.Object3D[])[0].rotation.y = ang; rpm = p > 0.18 && p < 0.64 ? 15 : 0; live.rpm = rpm; live.depth = FULL - h > 0 && h < FULL ? FULL - h : null; }
         else { show(S.dr); const inK = es(p, 0.66, 0.7), out = es(p, 0.9, 1); S.dr.position.copy(I.position).addScaledVector(UP, TLC.top + (1 - inK) * 20 + out * 30).addScaledVector(MESIAL, out * 26).addScaledVector(BUCCAL, out * 20); S.dr.userData.driver.rotation.y = ang; const q = seg(p, 0.7, 0.86) * 5, f = q - Math.floor(q); const arc = p < 0.86 ? (f < 0.6 ? ez(f / 0.6) : 1 - ez((f - 0.6) / 0.4)) : 0; S.dr.userData.ratchet.rotation.y = 0.42 - arc * 1.05; live.depth = FULL - h; }
-        live.canal = live.depth !== null ? Math.max(SITE.metrics.apexToCanal, canalAtDepth(live.depth) - 1.2) : null; break;
+        live.canal = live.depth !== null ? canalAtImplantDepth(live.depth) : null; break;
       }
       case "healing": {
         const rise = p < 0.18 ? 40 : p < 0.46 ? mix(14, 1.6, es(p, 0.18, 0.44)) : p < 0.8 ? mix(1.6, 0, seg(p, 0.46, 0.78)) : 0; cap = st.introDone; const turn = -((1.6 - Math.min(1.6, rise)) / 0.4) * Math.PI * 2;

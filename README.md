@@ -29,7 +29,7 @@ No backend, login, analytics or external requests.
 
 ## Sources and accuracy
 
-Manufacturer values: Straumann 705650/en (11-2024) and 707743/en (06-2026). Clinical values: listed in the app under "About this model".
+Manufacturer values: Straumann 705650/en (11-2024), 707743/en (06-2026) and 707745/en (02-2026). Clinical values: listed in the app under "About this model".
 Where the two Straumann documents differ, the newer one is used (apical taper of the 10 mm implant). Not published by Straumann and
 therefore read from product images: number of drill flutes and the exact shape of the profile drill head.
 

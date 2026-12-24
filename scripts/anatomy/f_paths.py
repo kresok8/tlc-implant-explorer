@@ -2,6 +2,10 @@ import sys; sys.path.insert(0,".")
 from sitef import *
 from scipy.interpolate import splprep,splev
 bone=np.load("bone1.npy",mmap_mode="r"); C=np.load("canalR.npy",mmap_mode="r"); solid=np.load("ging_solid.npy",mmap_mode="r"); t=np.minimum(np.load("teethE.npy",mmap_mode="r"),np.load("teethO.npy",mmap_mode="r"))
+# exact distance to the canal wall (the stored field is clipped a few millimetres away from it)
+import trimesh; from scipy.spatial import cKDTree
+_cv,_cf=raw("canal_right"); _cs,_=trimesh.sample.sample_surface(trimesh.Trimesh(_cv@R.T,_cf,process=True),120000,seed=1); _ct=cKDTree(_cs)
+def canalDist(p): p=np.asarray(p,float); d=_ct.query(p.reshape(-1,3))[0].reshape(p.shape[:-1]); return np.where(samp(C,p)<0,-d,d)
 old=json.load(open("old_site.json")); cl=np.array(old["canalCenterline"])@R.T
 def spl(p,n,s=0): 
     tck,_=splprep(np.array(p).T,s=s); return np.array(splev(np.linspace(0,1,n),tck)).T
@@ -59,16 +63,28 @@ metrics=json.load(open("metrics.json")) if os.path.exists("metrics.json") else {
 kk=np.arange(0,10.01,.2); taper=5.5; rad=np.where(kk<10-taper,2.25,2.25-(kk-(10-taper))/taper*(2.25-1.55)); ph=np.radians(np.arange(0,360,8))
 P=ENTRY-kk[:,None,None]*U+rad[:,None,None]*(np.cos(ph)[None,:,None]*Bx+np.sin(ph)[None,:,None]*M0)
 def wall(sg,k_,r): s_=np.arange(0,16,.05); dd=samp(bone,ENTRY-k_*U+sg*Bx*(r+s_)[:,None]); z=np.nonzero(dd>0)[0]; return s_[z[0]]
+# thinnest wall over the whole implant: perpendicular to the axis from 1 mm down, and the shortest path in any direction from 3 mm down (above that the crest itself is nearest)
+def plate(sg): return float(min(min(wall(sg,k_,np.interp(k_,kk,rad)) for k_ in np.arange(1,10.01,.25)),(-samp(bone,P))[kk>=3][:,sg*np.cos(ph)>.3].min()))
 Q=ENTRY+1.8*U+2.4*(np.cos(ph)[:,None]*Bx+np.sin(ph)[:,None]*M0); dt=samp(t,Q)
-m=dict(apexToCanal=float(samp(C,P).min()),drillTipToCanal=float(samp(C,(ENTRY-10.5*U)[None])[0]),buccalPlate=float(min(wall(1,k_,2.25) for k_ in np.arange(1,5,.5))),lingualPlate=float(min(wall(-1,k_,np.interp(k_,kk,rad)) for k_ in np.arange(1,10,.5))),to45=float(dt[np.sin(ph)>.6].min()),to47=float(dt[np.sin(ph)<-.6].min()))
+m=dict(apexToCanal=float(canalDist(P).min()),drillTipToCanal=float(canalDist((ENTRY-10.5*U)[None])[0]),buccalPlate=plate(1),lingualPlate=plate(-1),to45=float(dt[np.sin(ph)>.6].min()),to47=float(dt[np.sin(ph)<-.6].min()))
 kz=np.arange(0,30,.05); dd=samp(C,ENTRY-kz[:,None]*U+Bx*0); m["crestToCanalAxis"]=float(np.interp(0,[0,1],[0,1])); 
 col=[ (lambda z: z[0] if len(z) else np.inf)(kz[samp(C,ENTRY+Bx*b-kz[:,None]*U)<0]) for b in np.arange(-8,8,.25)]; m["crestToCanalRoof"]=float(min(col)); m.pop("crestToCanalAxis")
 m={k:round(v,1) for k,v in m.items()}; print("METRICS",m)
 # canal distance as a function of drill depth on the axis (0..10.5), for the live readout
-dep=np.arange(0,10.51,.5); prof=samp(C,ENTRY-dep[:,None]*U)
+dep=np.arange(0,10.51,.5); prof=canalDist(ENTRY-dep[:,None]*U); iprof=np.array([canalDist(P+(10-x)*U).min() for x in np.arange(0,10.01,.5)])
 Lf=json.load(open("height.json"))
-i=np.unravel_index(np.argmin(samp(C,P)),P.shape[:2]); pa=P[i]; e_=.2; g_=np.array([samp(C,(pa+e_*d)[None])[0]-samp(C,(pa-e_*d)[None])[0] for d in np.eye(3)]); g_/=np.linalg.norm(g_); pc=pa-g_*samp(C,pa[None])[0]
-site=dict(units="mm",axis=U.round(5).tolist(),buccal=Bx.round(5).tolist(),mesial=M0.round(5).tolist(),occlusalY=round(float(occY-ENTRY[1]),2),metrics=m,clearance=dict(apex=rel(pa),canal=rel(pc)),canalByDepth=prof.round(2).tolist(),
+i=np.unravel_index(np.argmin(canalDist(P)),P.shape[:2]); pa=P[i]; pc=_cs[_ct.query(pa)[1]]
+# direction of the nearest bone (for the needle bevel)
+def bdir(p): g=np.array([samp(bone,(p+.4*x)[None])[0]-samp(bone,(p-.4*x)[None])[0] for x in np.eye(3)]); return (-g/np.linalg.norm(g)).round(3).tolist()
+# scalpel tip: sulcus of 47, along the crest, sulcus of 45; kept outside the teeth. (b, u, m) in the site frame
+inc=[]; uu=np.arange(6,-6,-.05); us=np.arange(-1.5,3.1,.5)
+for m_ in np.arange(-8.4,8.81,.4):
+    bs=np.arange(0,6,.05); dT=np.array([samp(t,SW(np.full_like(us,b),us,np.full_like(us,m_))).min() for b in bs]); ok=np.nonzero(dT>.35)[0]; b_=bs[ok[0]] if len(ok) else 6.
+    sg=samp(solid,SW(np.full_like(uu,b_+.25*(b_>0)),uu,np.full_like(uu,m_))); z_=np.nonzero(sg<0)[0]; inc.append([b_,uu[z_[0]] if len(z_) else np.nan,m_])
+inc=np.array(inc); g_=np.isfinite(inc[:,1]); inc[:,1]=np.interp(inc[:,2],inc[g_,2],inc[g_,1]); flat=inc[:,0]==0; sm=lambda a: np.convolve(np.pad(a,1,mode="edge"),[.25,.5,.25],"valid")
+inc[:,0]=np.maximum(inc[:,0],sm(sm(inc[:,0]))); inc[:,1]=sm(sm(inc[:,1]))-np.where(inc[:,0]<.05,1.75,np.where(inc[:,0]<1,1.5,1.2)); inc[:,1]=sm(inc[:,1])
+print("scalpel tip to tooth, min",samp(t,SW(*inc.T) if False else ENTRY+inc[:,[0]]*Bx+inc[:,[1]]*U+inc[:,[2]]*M0).min().round(2)); print(inc[::4].round(2).tolist()); inc=inc.round(2).tolist()
+site=dict(units="mm",axis=U.round(5).tolist(),buccal=Bx.round(5).tolist(),mesial=M0.round(5).tolist(),occlusalY=round(float(occY-ENTRY[1]),2),metrics=m,clearance=dict(apex=rel(pa),canal=rel(pc)),canalByDepth=prof.round(2).tolist(),implantCanalByDepth=iprof.round(2).tolist(),incisionPath=inc,needleBone=dict(ianb=bdir(hit),buccal=bdir(lb)),
   ian=rel(ian),mental=[rel(x) for x in mental],lingual=rel(lingual),longBuccal=[rel(x) for x in buccal],mentalForamen=rel(ex),mandibularForamen=rel(fo),
   ianBlock=dict(contact=rel(hit),dir=d.round(4).tolist(),angleDeg=round(float(ang),1)),longBuccalEntry=rel(lb),
   crowns={str(f):rel(cr(f)) for f in LOWER},height=Lf)

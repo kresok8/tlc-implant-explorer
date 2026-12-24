@@ -107,6 +107,7 @@ export function boneMaterial(withBed: boolean) {
 const deformGLSL = /* glsl */ `
   uniform vec2 uOpen; uniform float uCap;
   float neckRadius(float u){ return u < 0. ? 2.27 : u < 1.8 ? mix(2.27, 2.42, u/1.8) : u < 2.65 ? mix(2.42, 2.80, smoothstep(1.8,2.65,u)) : 2.80; }
+  float sulcusLine(float m){ return 2.8*smoothstep(5., 8.2, -m) + 2.3*smoothstep(5.2, 8.6, m)*(1. - smoothstep(8.8, 10.6, m)); }
   vec3 deform(vec3 w, float side){
     if (side == 0.) return w;
     vec3 l = toSite(w);
@@ -120,6 +121,8 @@ const deformGLSL = /* glsl */ `
     float open = side > 0. ? uOpen.x : uOpen.y;
     if (open > 0.) {
       // reflection fades out towards the papillae mesial of 45 and distal of 47: an envelope flap without releasing cuts
+      // the buccal margin follows the sulcus of 47 and 45: tissue left between the cut and the root surface is taken back to that line
+      if (side > 0.) l.x = mix(l.x, max(l.x, sulcusLine(l.z)), smoothstep(0., .25, open));
       float mc = l.z - .6; float along = 1. - smoothstep(1.6, mc > 0. ? 11.3 : 13.4, abs(mc));
       vec2 hinge = side > 0. ? vec2(8.2,-6.6) : vec2(-6.4,-5.6);
       vec2 r = l.xy - hinge; float s = length(r);
@@ -155,6 +158,7 @@ export function gingivaMaterial(section = false) {
       .replace("#include <common>", fsHead(`varying float vSide; varying float vPer; varying vec3 vQ; uniform float uGhost; uniform float uAlpha; uniform vec2 uOpen; uniform vec2 uCut; uniform float uCap;\n${noise}\n${bumpGLSL}`) + `\n${siteGLSL}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 sl = toSite(vP); float per = step(.5, vPer);
+        if (vSide > .5 && uOpen.x > .05 && abs(sl.z) < 10.6 && abs(sl.z) > 5. && sl.x < (sl.z < 0. ? 2.8*smoothstep(5., 8.2, -sl.z) : 2.3*smoothstep(5.2, 8.6, sl.z)*(1. - smoothstep(8.8, 10.6, sl.z))) + .12) per = 1.;   // cut edge along the sulcus: raw tissue
         vec3 q = vQ;                                                                             // texture follows the moved tissue, so a stretched flap does not streak
         float big = fbm(q*.42), mid = fbm(q*1.5+9.), fine = fbm(q*4.6);
         vec3 attached = mix(vec3(.475,.205,.175), vec3(.575,.300,.258), mid);                    // coral pink, keratinised

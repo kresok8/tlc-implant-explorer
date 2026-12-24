@@ -6,7 +6,7 @@ import site from "./site.json";
  * Representative case: healed FDI 46, Straumann TLC Ø4.5 RT, 10 mm, MEDIUM bone, transmucosal healing.
  *
  * Origin of every fact:
- *  - straumann: Straumann TLC Technical Information 705650/en (11-2024) and Basic Information Surgical 707743/en (06-2026)
+ *  - straumann: Straumann TLC Basic Information 705650/en (11-2024), iEXCEL Surgical Procedure 707743/en (06-2026) and iEXCEL Guided Surgery instruments 707745/en (02-2026)
  *  - clinical:  peer-reviewed literature or teaching sources, listed in data/sources.ts. Decided per patient by the surgeon.
  *  - model:     measured in this 3D model (one anonymised CBCT), not a recommendation
  */
@@ -57,15 +57,15 @@ export const PROTOCOL: ProtocolStep[] = [
     facts: [
       { k: "Entry", v: "Distobuccal to the last molar, here 48", src: "clinical" },
       { k: "Depth", v: "Shallow, about 3-4 mm", src: "clinical" },
-      { k: "Check", v: "Probe the mucosa at 46 before the incision", src: "clinical", safety: true },
+      { k: "Check", v: "Probe buccal and lingual at 46 first", src: "clinical", safety: true },
     ],
   },
   {
     id: 3, slug: "incision", shortLabel: "Incision", title: "Mid-crestal incision", group: "Access",
     instrumentIds: ["scalpel", "retractor", "suction"], cameraView: "incision", surgicalState: "incision", focus: [], duration: 8,
     phases: [
-      { at: 0, label: "#15C blade, start at 47" }, { at: 0.16, label: "One stroke along the crest, down to bone" },
-      { at: 0.72, label: "Continue into the sulcus of 45" }, { at: 0.88, label: "Incision complete" },
+      { at: 0, label: "#15C, start in the sulcus of 47" }, { at: 0.34, label: "One stroke along the crest, down to bone" },
+      { at: 0.67, label: "Continue into the sulcus of 45" }, { at: 0.88, label: "Incision complete" },
     ],
     facts: [
       { k: "Design", v: "Mid-crestal, sulcular at 45 and 47, no releasing cuts", src: "clinical" },
@@ -82,8 +82,8 @@ export const PROTOCOL: ProtocolStep[] = [
     ],
     facts: [
       { k: "Ridge needed", v: "At least 7.5 mm: Ø4.5 plus 1.5 mm each side", src: "straumann" },
-      { k: "In this model", v: `Buccal ${mm(M.buccalPlate)}, lingual ${mm(M.lingualPlate)} beside the implant`, src: "model" },
-      { k: "Safety", v: "Keep the lingual periosteum intact, no sharp dissection", src: "clinical", safety: true },
+      { k: "In this model", v: `Thinnest bone: buccal ${mm(M.buccalPlate)}, lingual ${mm(M.lingualPlate)}`, src: "model" },
+      { k: "Safety", v: "Lingual periosteum intact. Check for lingual concavity", src: "clinical", safety: true },
     ],
   },
   {
@@ -96,7 +96,7 @@ export const PROTOCOL: ProtocolStep[] = [
     facts: [
       { k: "Speed", v: "800 rpm, intermittent, cooled sterile saline", src: "straumann" },
       { k: "Depth", v: "10 mm mark. The tip cuts up to 0.5 mm deeper", src: "straumann" },
-      { k: "Safety", v: "Keep at least 2 mm to the mandibular canal", src: "straumann", safety: true },
+      { k: "Safety", v: "Implant apex at least 2 mm from the canal", src: "straumann", safety: true },
     ],
   },
   {
@@ -107,7 +107,7 @@ export const PROTOCOL: ProtocolStep[] = [
     ],
     facts: [
       { k: "Check", v: "Axis, position and depth before widening", src: "straumann" },
-      { k: "To the teeth", v: `At least 1.5 mm. Here ${mm(M.to45)} to 45 and ${mm(M.to47)} to 47`, src: "straumann" },
+      { k: "To the teeth", v: `${mm(M.to45)} to 45, ${mm(M.to47)} to 47. Straumann min. 1.5 mm`, src: "model" },
       { k: "Radiograph", v: "The 1 mm tip and groove show image distortion", src: "straumann" },
     ],
   },
@@ -141,24 +141,24 @@ export const PROTOCOL: ProtocolStep[] = [
     id: 9, slug: "profile", shortLabel: "Profile", title: "Ø4.5 Profile Drill", group: "Osteotomy",
     instrumentIds: ["profile-drill", "handpiece", "motor", "saline"], cameraView: "field", surgicalState: "profile", focus: ["ian"], duration: 9,
     phases: [
-      { at: 0, label: "Ø4.5 Profile Drill, green rings" }, { at: 0.2, label: "Slow to 300 rpm" }, { at: 0.3, label: "Widen the cortical entrance" },
-      { at: 0.72, label: "Cutting head level with the crest" }, { at: 0.86, label: "Withdraw while rotating" },
+      { at: 0, label: "Ø4.5 Profile Drill, green rings" }, { at: 0.2, label: "Slow to max. 300 rpm" }, { at: 0.3, label: "Widen the cortical entrance" },
+      { at: 0.72, label: "Head top level with the crest" }, { at: 0.86, label: "Withdraw while rotating" },
     ],
     facts: [
-      { k: "Speed", v: "300 rpm, not 800", src: "straumann", safety: true },
-      { k: "Depth", v: "Until the head is flush with the crest", src: "straumann" },
-      { k: "When", v: "Medium and hard bone. Skipped in soft bone", src: "straumann" },
+      { k: "Speed", v: "Max. 300 rpm", src: "straumann", safety: true },
+      { k: "Depth", v: "Top of the head level with the crest", src: "straumann" },
+      { k: "When", v: "Medium, hard, or any hard cortical layer", src: "straumann" },
     ],
   },
   {
     id: 10, slug: "implant", shortLabel: "Implant", title: "TLC implant placement", group: "Implant",
-    instrumentIds: ["implant", "implant-driver", "handpiece", "ratchet"], cameraView: "field", surgicalState: "implant", focus: ["ian"], duration: 13,
+    instrumentIds: ["implant", "implant-driver", "handpiece", "motor", "ratchet"], cameraView: "field", surgicalState: "implant", focus: ["ian"], duration: 13,
     phases: [
       { at: 0, label: "TLC Ø4.5 RT, 10 mm on the TorcFit driver" }, { at: 0.18, label: "Clockwise, up to 15 rpm" },
       { at: 0.66, label: "Ratchet to the final position" }, { at: 0.86, label: "SLActive margin at bone level" },
     ],
     facts: [
-      { k: "Speed", v: "Max. 15 rpm, 1.8 mm deeper per turn", src: "straumann" },
+      { k: "Speed", v: "Max. 15 rpm. Tight: remove it, widen the bed", src: "straumann" },
       { k: "Position", v: "SLActive margin at bone level, 1.8 mm smooth neck above", src: "straumann" },
       { k: "Torque", v: "At least 35 Ncm only for immediate function. Avoid excess", src: "straumann", safety: true },
     ],
@@ -171,7 +171,7 @@ export const PROTOCOL: ProtocolStep[] = [
       { at: 0.46, label: "Hand-tighten" }, { at: 0.82, label: "Verify full seating" },
     ],
     facts: [
-      { k: "Cap", v: "RT Ø5.5 mm, height 2 mm. Match the height to the mucosa", src: "straumann" },
+      { k: "Cap", v: "RT Ø5.5 mm, height 2 mm. Also 3 and 4.5 mm", src: "straumann" },
       { k: "Tightening", v: "By hand with the SCS screwdriver", src: "straumann" },
       { k: "Check", v: "Seating confirmed before closing the flap", src: "straumann", safety: true },
     ],
@@ -206,7 +206,7 @@ export const PROTOCOL: ProtocolStep[] = [
     instrumentIds: [], cameraView: "ian", surgicalState: "final", focus: ["ian"], duration: 6,
     phases: [{ at: 0, label: "Implant apex to canal, measured in this model" }],
     facts: [
-      { k: "Canal clearance", v: `${mm(M.apexToCanal)} here. Minimum 2 mm`, src: "model", safety: true },
+      { k: "Canal clearance", v: `${mm(M.apexToCanal)} in this model`, src: "model", safety: true },
       { k: "Radiograph", v: "Periapical: cap seated, rough margin at bone level", src: "clinical" },
       { k: "Loading", v: "SLActive: at least 3-4 weeks in good bone, 8 in cancellous", src: "straumann" },
     ],
